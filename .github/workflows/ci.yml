@@ -1,0 +1,64 @@
+name: CI Pipeline
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-check:
+    name: Syntax, Security & Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Syntax check JS files
+        run: npm run check
+
+      - name: Static security audit (no inline onclick or script)
+        run: |
+          if grep -rnE "onclick=" index.html app.js src/; then
+            echo "Found forbidden inline onclick handler!"
+            exit 1
+          fi
+          if grep -rn "<script>" index.html; then
+            echo "Found forbidden inline <script> block in index.html!"
+            exit 1
+          fi
+          echo "Static security audit passed."
+
+      - name: Run 12 unit tests
+        run: npm test
+
+  docker-build:
+    name: Docker Build & Smoke Test
+    runs-on: ubuntu-latest
+    needs: test-and-check
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Build Docker image
+        run: docker build -t aura-erp:ci .
+
+      - name: Validate nginx config inside image
+        run: docker run --rm aura-erp:ci nginx -t
+
+      - name: Smoke test /health and CSP header
+        run: |
+          docker run -d --name aura-smoke --read-only --tmpfs /tmp:size=16m -p 18080:8080 aura-erp:ci
+          sleep 2
+          curl -fsS http://127.0.0.1:18080/health | grep -q '"status":"ok"'
+          curl -fsSI http://127.0.0.1:18080/index.html | grep -iq 'Content-Security-Policy'
+          docker stop aura-smoke && docker rm aura-smoke

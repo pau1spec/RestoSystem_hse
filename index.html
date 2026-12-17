@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="AURA ERP — multi-tenant система управления рестораном: 2D план зала, касса, KDS, бронирования, склад и P&L отчетность.">
+  <title>AURA ERP — Restaurant Operating System</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="theme-init.js?v=3.1.0"></script>
+  <link rel="stylesheet" href="style.css?v=3.1.0">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- ================= ЭКРАН ВХОДА И РЕГИСТРАЦИИ ================= -->
+  <div id="auth-screen" class="auth-screen">
+    <div class="auth-card">
+      <div class="auth-top-bar">
+        <div class="auth-brand-inline">
+          <div class="brand-badge">A</div>
+          <div>
+            <div class="auth-logo-title">AURA <span>ERP</span></div>
+            <div class="auth-logo-sub">Restaurant Operating System</div>
+          </div>
+        </div>
+        <button type="button" id="auth-theme-toggle-btn" class="icon-pill-btn" aria-label="Сменить тему">
+          <span id="auth-theme-label">Светлая</span>
+        </button>
+      </div>
+
+      <div class="segmented-tabs" role="tablist">
+        <button type="button" class="seg-tab active" id="tab-login-btn" role="tab">Вход в филиал</button>
+        <button type="button" class="seg-tab" id="tab-register-btn" role="tab">Новое заведение</button>
+      </div>
+
+      <!-- ФОРМА ВХОДА -->
+      <form id="login-form" class="auth-form active" autocomplete="off">
+        <div class="form-group">
+          <label for="login-restaurant-select">Ресторан / филиал</label>
+          <select id="login-restaurant-select" class="input-control" required></select>
+        </div>
+        <div class="form-group">
+          <label for="login-pin">ПИН-код администратора</label>
+          <input type="password" id="login-pin" class="input-control pin-input" inputmode="numeric" maxlength="6" placeholder="Введите ПИН" required>
+        </div>
+        <div id="login-error" class="form-error hidden" role="alert"></div>
+        <button type="submit" id="login-submit-btn" class="btn btn-primary w-full btn-lg">Войти в систему</button>
+
+        <div class="demo-credentials">
+          <div class="demo-row">
+            <span>Демо: <strong>AURA Grand Bistro</strong> — ПИН <code>1234</code></span>
+            <button type="button" class="chip-fill-btn" data-demo-org="org-aura-main" data-demo-pin="1234">Подставить</button>
+          </div>
+          <div class="demo-row">
+            <span>Демо: <strong>Ocean &amp; Wine Bar</strong> — ПИН <code>0000</code></span>
+            <button type="button" class="chip-fill-btn" data-demo-org="org-seafood-bar" data-demo-pin="0000">Подставить</button>
+          </div>
+        </div>
+      </form>
+
+      <!-- ФОРМА РЕГИСТРАЦИИ -->
+      <form id="register-form" class="auth-form" autocomplete="off">
+        <div class="form-group">
+          <label for="reg-brand-name">Название ресторана</label>
+          <input type="text" id="reg-brand-name" class="input-control" maxlength="60" placeholder="Например: AURA Grand Bistro" required>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="reg-legal-name">Юр. лицо (ООО / ИП)</label>
+            <input type="text" id="reg-legal-name" class="input-control" maxlength="80" placeholder="ООО «Ресто Групп»" required>
+          </div>
+          <div class="form-group">
+            <label for="reg-inn">ИНН (10 или 12 цифр)</label>
+            <input type="text" id="reg-inn" class="input-control" inputmode="numeric" maxlength="12" placeholder="7701234567" required>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="reg-city">Город / локация</label>
+            <input type="text" id="reg-city" class="input-control" maxlength="80" placeholder="Москва, Патриаршие" required>
+          </div>
+          <div class="form-group">
+            <label for="reg-tax-type">Система налогообложения</label>
+            <select id="reg-tax-type" class="input-control">
+              <option value="6">УСН Доходы (6%)</option>
+              <option value="15">УСН Доходы-Расходы (15%)</option>
+              <option value="20">ОСНО (20% НДС)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="reg-pin">ПИН-код (4–6 цифр)</label>
+          <input type="password" id="reg-pin" class="input-control" inputmode="numeric" maxlength="6" placeholder="1234" required>
+        </div>
+        <div id="register-error" class="form-error hidden" role="alert"></div>
+        <button type="submit" class="btn btn-primary w-full btn-lg">Создать филиал</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= ОСНОВНОЙ ИНТЕРФЕЙС ERP ================= -->
+  <div class="app-layout hidden" id="app-layout">
+    <!-- Боковая навигация -->
+    <aside class="sidebar">
+      <div class="brand-card">
+        <div class="brand-badge" id="active-resto-monogram">A</div>
+        <div class="brand-meta">
+          <h2 id="active-resto-name">AURA</h2>
+          <span id="active-resto-legal">ООО «АУРА»</span>
+        </div>
+      </div>
+
+      <nav class="nav-menu" aria-label="Основное меню">
+        <div class="nav-group-label">Операции</div>
+        <button type="button" class="nav-btn active" data-tab="floorplan">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>2D План зала</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="orders">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8"/><path d="M8 11h8"/><path d="M8 15h5"/></svg>
+          <span>Касса и счета</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="kds">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 13.87A4 4 0 0 1 7.41 6a5.11 5.11 0 0 1 1.05-1.54 5 5 0 0 1 7.08 0A5.11 5.11 0 0 1 16.59 6 4 4 0 0 1 18 13.87V21H6Z"/><line x1="6" y1="17" x2="18" y2="17"/></svg>
+          <span>Экран кухни</span>
+          <span class="badge-count" id="kds-badge">0</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="booking">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span>Бронирование</span>
+        </button>
+
+        <div class="nav-group-label">Управление</div>
+        <button type="button" class="nav-btn" data-tab="inventory">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+          <span>Склад</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="finance">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+          <span>Финансы и P&amp;L</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="menu">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+          <span>Меню и бар</span>
+        </button>
+      </nav>
+
+      <!-- Переключатель темы (сегментированный, без лагов) -->
+      <div class="theme-segmented" role="group" aria-label="Выбор темы">
+        <button type="button" class="theme-seg-btn" id="theme-light-btn" data-set-theme="light">
+          <svg class="mini-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>
+          Светлая
+        </button>
+        <button type="button" class="theme-seg-btn" id="theme-dark-btn" data-set-theme="dark">
+          <svg class="mini-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          Тёмная
+        </button>
+      </div>
+
+      <!-- KPI-виджет смены -->
+      <div class="sidebar-kpi">
+        <div class="kpi-main">
+          <span class="kpi-label">Выручка смены</span>
+          <strong class="kpi-amount tabular" id="daily-revenue">0 ₽</strong>
+        </div>
+        <div class="kpi-mini-grid">
+          <div class="kpi-mini-item">
+            <span>Ср. чек</span>
+            <strong class="tabular" id="avg-check">0 ₽</strong>
+          </div>
+          <div class="kpi-mini-item">
+            <span>Загрузка</span>
+            <strong class="tabular" id="hall-occupancy">0%</strong>
+          </div>
+        </div>
+        <div class="kpi-actions">
+          <button type="button" class="btn btn-xs btn-ghost flex-1" id="reset-revenue-btn">Закрыть смену</button>
+          <button type="button" class="btn btn-xs btn-ghost accent-text flex-1" id="logout-btn">Сменить филиал</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Рабочая область -->
+    <main class="main-content">
+
+      <!-- 1. ПЛАН ЗАЛА -->
+      <section id="tab-floorplan" class="tab-pane active">
+        <header class="page-header">
+          <div>
+            <span class="page-eyebrow" id="venue-city-label">Локация ресторана</span>
+            <h1>Интерактивный 2D план зала</h1>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="btn btn-outline" id="toggle-edit-mode-btn">
+              <span id="edit-mode-text">Режим конструктора</span>
+            </button>
+            <button type="button" class="btn btn-secondary" id="open-add-element-modal">+ Добавить объект</button>
+            <button type="button" class="btn btn-outline" id="free-all-tables-btn">Освободить все</button>
+          </div>
+        </header>
+
+        <div class="toolbar-strip">
+          <div class="legend-group">
+            <span class="legend-pill"><span class="status-dot free"></span> Свободен</span>
+            <span class="legend-pill"><span class="status-dot busy"></span> Занят</span>
+            <span class="legend-pill"><span class="status-dot reserved"></span> Бронь</span>
+          </div>
+          <div class="mode-pill" id="mode-badge">Режим обслуживания: клик меняет статус стола</div>
+        </div>
+
+        <div class="surface-card floorplan-viewport">
+          <div class="floorplan-canvas" id="floorplan-canvas"></div>
+        </div>
+      </section>
+
+      <!-- 2. КАССА И ЗАКАЗЫ -->
+      <section id="tab-orders" class="tab-pane">
+        <header class="page-header">
+          <div>
+            <span class="page-eyebrow">POS Terminal</span>
+            <h1>Касса и счета</h1>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="btn btn-outline" id="clear-completed-orders-btn">Очистить закрытые</button>
+            <button type="button" class="btn btn-primary" id="open-order-modal-btn">+ Открыть чек</button>
+          </div>
+        </header>
+
+        <div class="filter-bar">
+          <button type="button" class="filter-btn active" data-order-filter="all">Все</button>
+          <button type="button" class="filter-btn" data-order-filter="Готовится">Кухня (Готовится)</button>
+          <button type="button" class="filter-btn" data-order-filter="Подан">Поданы</button>
+          <button type="button" class="filter-btn" data-order-filter="Оплачен">Закрытые чеки</button>
+        </div>
+
+        <div class="surface-card table-card">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Счет</th>
+                <th>Стол</th>
+                <th>Состав заказа</th>
+                <th>Сумма</th>
+                <th>Статус</th>
+                <th class="text-right">Действия</th>
+              </tr>
+            </thead>
+            <tbody id="orders-list"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 3. KDS ЭКРАН КУХНИ -->
+      <section id="tab-kds" class="tab-pane">
+        <header class="page-header">
+          <div>
+            <span class="page-eyebrow">Kitchen Display System</span>
+            <h1>Монитор шеф-повара</h1>
+          </div>
+          <div class="kds-legend">
+            <span class="status-badge badge-free">&lt; 5 мин</span>
+            <span class="status-badge badge-warn">5–10 мин</span>
+            <span class="status-badge badge-danger">&gt; 10 мин (Задержка)</span>
+          </div>
+        </header>
+        <div class="kds-grid" id="kds-container"></div>
+      </section>
+
+      <!-- 4. БРОНИРОВАНИЕ -->
+      <section id="tab-booking" class="tab-pane">
+        <header class="page-header">
+          <div>
+            <span class="page-eyebrow">Guest Relations</span>
+            <h1>Бронирование столов</h1>
+          </div>
+          <button type="button" class="btn btn-primary" id="open-booking-modal-btn">+ Новая бронь</button>
+        </header>
+
+        <div class="surface-card table-card">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Гость</th>
+                <th>Телефон</th>
+                <th>Стол</th>
+                <th>Время</th>
+                <th>Персон</th>
+                <th>Комментарий</th>
+                <th class="text-right">Управление</th>
+              </tr>
+            </thead>
+            <tbody id="booking-list"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 5. СКЛАД -->
+      <section id="tab-inventory" class="tab-pane">
+        <header class="page-header">
+          <div>
+            <span class="page-eyebrow">Stock &amp; Inventory</span>
+            <h1>Складской учет</h1>
+          </div>
+          <button type="button" class="btn btn-primary" id="open-ingredient-modal-btn">+ Приход товара</button>
+        </header>
+        <div class="inventory-grid" id="inventory-container"></div>
+      </section>
+
+      <!-- 6. ФИНАНСЫ & P&L -->
+      <section id="tab-finance" class="tab-pane">
+        <header class="page-header">
+          <div>
+            <span class="page-eyebrow" id="finance-legal-sub">P&amp;L Ресторана</span>
+            <h1>Финансовая отчетность</h1>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="btn btn-outline" id="export-backup-btn">Экспорт JSON</button>
+            <button type="button" class="btn btn-outline" id="import-backup-btn">Импорт</button>
+            <input type="file" id="import-backup-input" class="hidden" accept=".json,application/json">
+            <button type="button" class="btn btn-primary" id="open-expense-modal-btn">+ Внести расход</button>
+          </div>
+        </header>
+
+        <div class="filter-bar">
+          <button type="button" class="filter-btn active" data-period="month">За месяц</button>
+          <button type="button" class="filter-btn" data-period="week">За 7 дней</button>
+          <button type="button" class="filter-btn" data-period="today">За смену</button>
+        </div>
+
+        <div class="finance-cards-grid">
+          <div class="surface-card metric-card">
+            <span class="metric-label">Общий оборот</span>
+            <div class="metric-value tabular" id="fin-turnover">0 ₽</div>
+            <span class="metric-sub positive">Закрыто чеков: <strong id="fin-orders-count">0</strong></span>
+          </div>
+
+          <div class="surface-card metric-card">
+            <span class="metric-label">Операционные расходы</span>
+            <div class="metric-value danger tabular" id="fin-total-expenses">0 ₽</div>
+            <span class="metric-sub">ФОТ, сырье, аренда, прочее</span>
+          </div>
+
+          <div class="surface-card metric-card metric-highlight">
+            <span class="metric-label">Чистая прибыль (Net Profit)</span>
+            <div class="metric-value accent tabular" id="fin-net-profit">0 ₽</div>
+            <span class="metric-sub positive" id="fin-margin">Рентабельность: 0%</span>
+          </div>
+
+          <div class="surface-card metric-card">
+            <span class="metric-label" id="fin-tax-label">Налог</span>
+            <div class="metric-value tabular" id="fin-tax">0 ₽</div>
+            <span class="metric-sub tabular" id="fin-ebitda">EBITDA: 0 ₽</span>
+          </div>
+        </div>
+
+        <div class="finance-detail-grid">
+          <div class="surface-card panel-card">
+            <h3>Структура расходов</h3>
+            <div class="expense-breakdown" id="expense-breakdown-bars"></div>
+          </div>
+
+          <div class="surface-card panel-card">
+            <div class="panel-head-row">
+              <h3>Журнал расходов</h3>
+              <button type="button" class="btn btn-xs btn-outline" id="clear-expenses-btn">Сбросить к демо</button>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Статья</th>
+                    <th>Категория</th>
+                    <th>Сумма</th>
+                    <th>Дата</th>
+                  </tr>
+                </thead>
+                <tbody id="expenses-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. МЕНЮ -->
+      <section id="tab-menu" class="tab-pane">
+        <header class="page-header">
+          <div>
+            <span class="page-eyebrow">Carte du Jour</span>
+            <h1>Меню и барная карта</h1>
+          </div>
+          <button type="button" class="btn btn-primary" id="open-menu-modal-btn">+ Добавить блюдо</button>
+        </header>
+        <div class="menu-grid" id="menu-container"></div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ================= МОДАЛЬНЫЕ ОКНА ================= -->
+
+  <!-- 1. Новый заказ -->
+  <div class="modal" id="order-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <span class="page-eyebrow" id="modal-resto-brand">RESTAURANT</span>
+          <h3>Открыть заказ на стол</h3>
+        </div>
+        <button type="button" class="modal-close" id="close-order-modal" aria-label="Закрыть">&times;</button>
+      </div>
+      <form id="order-form">
+        <div class="form-group">
+          <label for="order-table-select">Номер стола</label>
+          <select id="order-table-select" class="input-control" required></select>
+        </div>
+        <div class="form-group">
+          <label>Выбор блюд из меню</label>
+          <div class="order-items-select" id="order-dish-selection"></div>
+        </div>
+        <div class="order-modal-total">
+          <span>Сумма к оплате</span>
+          <strong class="tabular" id="order-summary-price">0 ₽</strong>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" id="cancel-order-modal">Отмена</button>
+          <button type="submit" class="btn btn-primary">Отправить на кухню</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. Внесение расхода -->
+  <div class="modal" id="expense-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <span class="page-eyebrow">P&amp;L Accounting</span>
+          <h3>Внести операционный расход</h3>
+        </div>
+        <button type="button" class="modal-close" id="close-expense-modal" aria-label="Закрыть">&times;</button>
+      </div>
+      <form id="expense-form">
+        <div class="form-group">
+          <label for="exp-title">Назначение платежа</label>
+          <input type="text" id="exp-title" required maxlength="100" placeholder="Аренда зала или закупка продуктов" class="input-control">
+        </div>
+        <div class="form-group">
+          <label for="exp-category">Статья затрат</label>
+          <select id="exp-category" class="input-control">
+            <option value="ФОТ">ФОТ (Зарплаты и смены)</option>
+            <option value="Сырье">Закупка продуктов и бара</option>
+            <option value="Аренда">Аренда помещений</option>
+            <option value="Коммуналка">Коммунальные услуги и клининг</option>
+            <option value="Маркетинг">Маркетинг и реклама</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="exp-amount">Сумма (₽)</label>
+          <input type="number" id="exp-amount" required min="100" placeholder="45000" class="input-control">
+        </div>
+        <div class="modal-actions">
+          <button type="submit" class="btn btn-primary">Провести расход</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. Добавление объекта в зал -->
+  <div class="modal" id="element-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <span class="page-eyebrow">2D Floor Plan</span>
+          <h3>Добавить стол или зону</h3>
+        </div>
+        <button type="button" class="modal-close" id="close-element-modal" aria-label="Закрыть">&times;</button>
+      </div>
+      <form id="element-form">
+        <div class="form-group">
+          <label for="element-type">Тип объекта</label>
+          <select id="element-type" class="input-control">
+            <option value="table-round">Круглый стол</option>
+            <option value="table-rect">Прямоугольный стол</option>
+            <option value="bar">Барная стойка</option>
+            <option value="stage">VIP-подиум</option>
+            <option value="entry">Входная зона</option>
+          </select>
+        </div>
+        <div class="form-group" id="seats-group">
+          <label for="element-seats">Количество мест</label>
+          <input type="number" id="element-seats" class="input-control" value="4" min="1" max="24">
+        </div>
+        <div class="form-group">
+          <label for="element-label">Название объекта</label>
+          <input type="text" id="element-label" maxlength="40" class="input-control" placeholder="Стол 10">
+        </div>
+        <div class="modal-actions">
+          <button type="submit" class="btn btn-primary">Создать</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4. Бронирование -->
+  <div class="modal" id="booking-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <span class="page-eyebrow">Reservation CRM</span>
+          <h3>Оформить бронь стола</h3>
+        </div>
+        <button type="button" class="modal-close" id="close-booking-modal" aria-label="Закрыть">&times;</button>
+      </div>
+      <form id="booking-form">
+        <div class="form-group">
+          <label for="booking-name">Имя гостя</label>
+          <input type="text" id="booking-name" required maxlength="60" placeholder="Константин" class="input-control">
+        </div>
+        <div class="form-group">
+          <label for="booking-phone">Телефон</label>
+          <input type="tel" id="booking-phone" required maxlength="25" placeholder="+7 (999) 000-00-00" class="input-control">
+        </div>
+        <div class="form-group">
+          <label for="booking-table-select">Стол</label>
+          <select id="booking-table-select" required class="input-control"></select>
+        </div>
+        <div class="form-group">
+          <label for="booking-time">Время визита</label>
+          <input type="time" id="booking-time" required value="19:30" class="input-control">
+        </div>
+        <div class="form-group">
+          <label for="booking-comment">Пожелания гостя</label>
+          <input type="text" id="booking-comment" maxlength="120" placeholder="У окна, годовщина" class="input-control">
+        </div>
+        <div class="modal-actions">
+          <button type="submit" class="btn btn-primary">Забронировать</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 5. Склад -->
+  <div class="modal" id="inventory-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <span class="page-eyebrow">Stock Manager</span>
+          <h3>Приход товара на склад</h3>
+        </div>
+        <button type="button" class="modal-close" id="close-inventory-modal" aria-label="Закрыть">&times;</button>
+      </div>
+      <form id="inventory-form">
+        <div class="form-group">
+          <label for="stock-name">Наименование сырья</label>
+          <input type="text" id="stock-name" required maxlength="80" placeholder="Филе тунца Bluefin" class="input-control">
+        </div>
+        <div class="form-group">
+          <label for="stock-amount">Количество</label>
+          <input type="number" id="stock-amount" step="0.1" min="0" required placeholder="15" class="input-control">
+        </div>
+        <div class="form-group">
+          <label for="stock-unit">Единица измерения</label>
+          <select id="stock-unit" class="input-control">
+            <option value="кг">Килограммы (кг)</option>
+            <option value="л">Литры (л)</option>
+            <option value="бут">Бутылки (бут)</option>
+            <option value="шт">Штуки (шт)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="stock-min">Минимальный лимит (alert)</label>
+          <input type="number" id="stock-min" step="0.1" min="0" required value="5" class="input-control">
+        </div>
+        <div class="modal-actions">
+          <button type="submit" class="btn btn-primary">Оприходовать</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 6. Новое блюдо -->
+  <div class="modal" id="dish-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <span class="page-eyebrow">AURA MENU</span>
+          <h3>Добавить блюдо</h3>
+        </div>
+        <button type="button" class="modal-close" id="close-dish-modal" aria-label="Закрыть">&times;</button>
+      </div>
+      <form id="dish-form">
+        <div class="form-group">
+          <label for="dish-name">Наименование блюда</label>
+          <input type="text" id="dish-name" required maxlength="80" placeholder="Тартар из лосося" class="input-control">
+        </div>
+        <div class="form-group">
+          <label for="dish-category">Категория</label>
+          <select id="dish-category" class="input-control">
+            <option value="Закуски">Закуски</option>
+            <option value="Горячее">Горячее</option>
+            <option value="Десерты">Десерты</option>
+            <option value="Бар & Винная карта">Бар &amp; Винная карта</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="dish-price">Цена (₽)</label>
+          <input type="number" id="dish-price" required min="10" placeholder="1250" class="input-control">
+        </div>
+        <div class="modal-actions">
+          <button type="submit" class="btn btn-primary">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 7. Модалка фискального чека -->
+  <div class="modal" id="receipt-modal">
+    <div class="modal-content receipt-modal-content">
+      <div class="modal-header">
+        <div>
+          <span class="page-eyebrow">Fiscal Receipt</span>
+          <h3>Чек по заказу</h3>
+        </div>
+        <button type="button" class="modal-close" id="close-receipt-modal" aria-label="Закрыть">&times;</button>
+      </div>
+      <pre id="receipt-content" class="receipt-pre"></pre>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" id="receipt-print-btn">Печать</button>
+        <button type="button" class="btn btn-primary" id="receipt-done-btn">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="src/core.js?v=3.1.0"></script>
+  <script src="app.js?v=3.1.0"></script>
+</body>
+</html>

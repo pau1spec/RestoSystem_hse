@@ -1,0 +1,13 @@
+{
+  "name": "aura-cloud-erp",
+  "version": "3.1.0",
+  "description": "Multi-tenant restaurant ERP web app (AURA ERP) with modern UI, caching, security hardening, tests, Docker, CI/CD, and infra docs.",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test tests/core.test.js",
+    "check": "node --check theme-init.js && node --check src/core.js && node --check app.js && node --check sw.js"
+  }
+}
